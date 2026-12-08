@@ -3,9 +3,9 @@
     "path": "S:/Allison/Copper River Chinook Forecast/2026 Regime model trials/1/2026 Regime model trials/CopperForecast2026_Regime.R",
     "project_path": "2026 Regime model trials/CopperForecast2026_Regime.R",
     "type": "r_source",
-    "hash": "0",
+    "hash": "470580205",
     "contents": "",
-    "dirty": true,
+    "dirty": false,
     "created": 1796688438156.0,
     "source_on_save": false,
     "relative_order": 2,
@@ -16,11 +16,11 @@
         "scrollLine": "0"
     },
     "folds": "",
-    "lastKnownWriteTime": 1796687891,
+    "lastKnownWriteTime": 1796688577,
     "encoding": "UTF-8",
     "collab_server": "",
     "source_window": "",
-    "last_content_update": 1796688445851,
+    "last_content_update": 1796688577658,
     "read_only": false,
     "read_only_alternatives": []
 }
