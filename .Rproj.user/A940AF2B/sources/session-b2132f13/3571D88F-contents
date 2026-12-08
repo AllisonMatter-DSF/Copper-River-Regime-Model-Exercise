@@ -3,9 +3,9 @@ model
     for (y in (A + a.min):(Y + A - 1)) {
         log.R[y] ~ dt(log.R.mean2[y], tau.white, 500)
         R[y] <- exp(log.R[y])
-        log.R.mean1[y] <- log(S[y - a.max]) + lnalpha[lamba[y]] - beta * S[y - a.max]
+        log.R.mean1[y] <- log(S[y - a.max]) + lnalpha[lambda[y]] - beta * S[y - a.max]
         log.resid[y] <- log(R[y]) - log.R.mean1[y]
-        lnalpha.y[y] <- lnalpha[lamba[y]] + log.resid[y]
+        lnalpha.y[y] <- lnalpha[lambda[y]] + log.resid[y]
     }
     log.resid.vec <- log.resid[(A + a.min):(Y + A - 1)]
     lnalpha.vec <- lnalpha.y[(A + a.min):(Y + A - 1)]
@@ -17,8 +17,7 @@ model
     # One alpha for each regime
     #lnalpha ~ dnorm(0.00000E+00, 1.00000E-06)  T(0.00000E+00, 9)
 	for(r in 1:2){
-		lnalpha[1] ~ dnorm(0,1.0E-6)T(0,) #We need to check that the posteriors do not but up against zero. If so, include negative support.
-		lnalpha[2] ~ dnorm(0,1.0E-6)T(0,)
+		lnalpha[r] ~ dnorm(0,1.0E-6)T(0,) #We need to check that the posteriors do not but up against zero. If so, include negative support.
 		alpha[r] <- exp(lnalpha[r])
 		lnalpha.c[r] <- lnalpha[r] + (sigma.white * sigma.white/2/(1 - phi * phi))
 		S.eq[r] <- lnalpha.c[r] * S.max
