@@ -1,0 +1,152 @@
+model
+{
+    for (y in (A + a.min):(Y + A - 1)) {
+        log.R[y] ~ dt(log.R.mean2[y], tau.white, 500)
+        R[y] <- exp(log.R[y])
+        log.R.mean1[y] <- log(S[y - a.max]) + lnalpha[lamba[y]] - beta * S[y - a.max]
+        log.resid[y] <- log(R[y]) - log.R.mean1[y]
+        lnalpha.y[y] <- lnalpha[lamba[y]] + log.resid[y]
+    }
+    log.resid.vec <- log.resid[(A + a.min):(Y + A - 1)]
+    lnalpha.vec <- lnalpha.y[(A + a.min):(Y + A - 1)]
+    log.R.mean2[A + a.min] <- log.R.mean1[A + a.min] + phi * log.resid.0
+    for (y in (A + a.min + 1):(Y + A - 1)) {
+        log.R.mean2[y] <- log.R.mean1[y] + phi * log.resid[y - 1]
+    }
+
+    # One alpha for each regime
+    #lnalpha ~ dnorm(0.00000E+00, 1.00000E-06)  T(0.00000E+00, 9)
+	for(r in 1:2){
+		lnalpha[1] ~ dnorm(0,1.0E-6)T(0,) #We need to check that the posteriors do not but up against zero. If so, include negative support.
+		lnalpha[2] ~ dnorm(0,1.0E-6)T(0,)
+		alpha[r] <- exp(lnalpha[r])
+		lnalpha.c[r] <- lnalpha[r] + (sigma.white * sigma.white/2/(1 - phi * phi))
+		S.eq[r] <- lnalpha.c[r] * S.max
+		S.msy[r] <- S.eq[r] * (0.5 - 0.07 * lnalpha.c[r])
+		U.msy[r] <- lnalpha.c[r] * (0.5 - 0.07 * lnalpha.c[r])
+	}
+	
+    # Regime changepoint
+    for (c in 1:(Y+A-1)) {
+      lambda[c] <- 1 + step(c - c_d) # Dummy variable to indicate regime
+    }
+    c_d ~ dunif(A+a.min, Y+A-1) # Brood year changepoint between regimes
+
+    beta ~ dnorm(0.00000E+00, 0.01)  T(1.00000E-07, )
+    phi ~ dnorm(0.00000E+00, 1.00000E-04)  T(-0.99, 0.99)
+    tau.white ~ dgamma(0.001, 0.001)
+    log.resid.0 ~ dnorm(0.00000E+00, tau.red)  T(-3, 3)
+    tau.red <- tau.white * (1 - phi * phi)
+    sigma.white <- 1/sqrt(tau.white)
+    sigma.red <- 1/sqrt(tau.red)
+    S.max <- 1/beta
+    mean.log.R ~ dnorm(0.00000E+00, 1.00000E-04)  T(0.00000E+00, 
+        )
+    tau.R ~ dgamma(0.001, 0.001)
+    R.0 <- exp(mean.log.R)
+    sigma.R0 <- 1/sqrt(tau.R)
+    for (y in 1:a.max) {
+        log.R[y] ~ dt(mean.log.R, tau.R, 500)
+        R[y] <- exp(log.R[y])
+    }
+    D.scale ~ dunif(0.00000E+00, 1)
+    D.sum <- 1/(D.scale * D.scale)
+    MLD1[A] <- 1
+    MLD2[A] <- 0.00000E+00
+    for (a in 1:(A - 1)) {
+        MLD1[a] ~ dnorm(0.00000E+00, 1.00000E-04)
+        MLD2[a] ~ dnorm(0.00000E+00, 1.00000E-04)
+    }
+    for (y in 1:(Y + A - 1)) {
+        for (a in 1:A) {
+            logistic.a[y, a] <- exp(MLD1[a] + MLD2[a] * y)
+            pi.y[y, a] <- logistic.a[y, a]/sum(logistic.a[y, ])
+            gamma[y, a] <- D.sum * pi.y[y, a]
+            g[y, a] ~ dgamma(gamma[y, a], 0.1)
+            p[y, a] <- g[y, a]/sum(g[y, ])
+        }
+    }
+    for (a in 1:A) {
+        for (y in a:(Y + (a - 1))) {
+            N.ta[y - (a - 1), (A + 1 - a)] <- p[y, (A + 1 - a)] * R[y]
+        }
+    }
+    for (t in 1:Y) {
+        N[t] <- sum(N.ta[t, 1:A])
+        for (a in 1:A) {
+            q[t, a] <- N.ta[t, a]/N[t]
+        }
+    }
+    for (t in 1:Y) {
+        x[t, 1:A] ~ dmulti(q[t, ], n.a[t])
+    }
+    for (y in 1:Y) {
+        mu.Hbelow[y] ~ dbeta(0.1, 0.1)
+        H.below[y] <- mu.Hbelow[y] * N[y]
+        H.below.all[y] <- H.below[y]/prop.copper[y]
+        log.Hba[y] <- log(H.below.all[y])
+        tau.log.Hba[y] <- 1/log(cv.Hb[y] * cv.Hb[y] + 1)
+        Hhat.below.all[y] ~ dlnorm(log.Hba[y], tau.log.Hba[y])
+        InriverRun[y] <- max(N[y] - H.below[y], 1)
+        log.IR[y] <- log(InriverRun[y])
+        mu.Habove[y] ~ dbeta(0.5, 0.5)
+        H.above[y] <- mu.Habove[y] * InriverRun[y]
+        log.Ha[y] <- log(H.above[y])
+        tau.log.Ha[y] <- 1/log(cv.Ha[y] * cv.Ha[y] + 1)
+        Hhat.above[y] ~ dlnorm(log.Ha[y], tau.log.Ha[y])
+        mu[y] <- (H.below[y] + H.above[y])/N[y]
+        S[y] <- max(InriverRun[y] - H.above[y], 1)
+        log.S[y] <- log(S[y])
+    }
+    B1 ~ dunif(1, 1000)
+    B2 ~ dunif(1, 1000)
+    for (y in 1:Y) {
+        prop.copper[y] ~ dbeta(B1, B2)
+        count.copper[y] ~ dbin(prop.copper[y], N.copper[y])
+    }
+    for (y in 1:Y) {
+        MR[y] ~ dlnorm(log.IR[y], tau.log.mr[y])
+        tau.log.mr[y] <- 1/log(cv.mr[y] * cv.mr[y] + 1)
+    }
+    q.subas ~ dnorm(0.00000E+00, 0.1)  T(0.00000E+00, 1)
+    q.dnas1 ~ dnorm(0.00000E+00, 0.1)  T(0.00000E+00, 1)
+    q.dnas2 ~ dnorm(0.00000E+00, 0.1)  T(0.00000E+00, 1)
+    q.dnas3 ~ dnorm(0.00000E+00, 0.1)  T(0.00000E+00, 1)
+    q.air ~ dnorm(0.00000E+00, 0.1)  T(0.00000E+00, 1)
+    q.tower ~ dnorm(0.00000E+00, 0.1)  T(0.00000E+00, 1)
+    tau.log.subas ~ dgamma(0.01, 0.01)
+    tau.log.dnas1 ~ dgamma(0.01, 0.01)
+    tau.log.air ~ dgamma(0.01, 0.01)
+    tau.log.tower ~ dgamma(0.01, 0.01)
+    sigma.subas <- 1/sqrt(tau.log.subas)
+    sigma.dnas1 <- 1/sqrt(tau.log.dnas1)
+    sigma.air <- 1/sqrt(tau.log.air)
+    sigma.tower <- 1/sqrt(tau.log.tower)
+    for (y in 1:Y) {
+        log.qIRsubmean[y] <- log(q.subas * InriverRun[y])
+        subas[y] ~ dlnorm(log.qIRsubmean[y], tau.log.subas)
+    }
+    for (y in 1:20) {
+        log.qIRmean[y] <- log(q.dnas1 * InriverRun[y])
+        dnas[y] ~ dlnorm(log.qIRmean[y], tau.log.dnas1)
+    }
+    for (y in 21:29) {
+        log.qIRmean[y] <- log(q.dnas2 * InriverRun[y])
+        dnas[y] ~ dlnorm(log.qIRmean[y], tau.log.dnas1)
+    }
+    for (y in 30:Y) {
+        log.qIRmean[y] <- log(q.dnas3 * InriverRun[y])
+        dnas[y] ~ dlnorm(log.qIRmean[y], tau.log.dnas1)
+    }
+    for (y in 1:Y) {
+        log.qtSmean[y] <- log(q.tower * S[y])
+        gka.tower[y] ~ dlnorm(log.qtSmean[y], tau.log.tower)
+        log.qaSmean[y] <- log(q.air * S[y])
+        gka.air[y] ~ dlnorm(log.qaSmean[y], tau.log.air)
+    }
+    lnalpha.recent <- mean(lnalpha.y[(Y + A - 5):(Y + A - 1)])
+    lnalpha.c.recent <- lnalpha.recent + (sigma.white * sigma.white/2/(1 - phi * phi))
+    U.msy.recent <- lnalpha.c.recent * (0.5 - 0.07 * lnalpha.c.recent)
+    S.eq.recent <- lnalpha.c.recent * S.max
+    S.msy.recent <- S.eq.recent * (0.5 - 0.07 * lnalpha.c.recent)
+}

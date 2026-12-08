@@ -3,25 +3,29 @@ model
     for (y in (A + a.min):(Y + A - 1)) {
         log.R[y] ~ dt(log.R.mean2[y], tau.white, 500)
         R[y] <- exp(log.R[y])
-        log.R.mean1[y] <- log(S[y - a.max]) + lnalpha[lambda[y]] - beta * 
-            S[y - a.max]
+        log.R.mean1[y] <- log(S[y - a.max]) + lnalpha[lamba[y]] - beta * S[y - a.max]
         log.resid[y] <- log(R[y]) - log.R.mean1[y]
-        lnalpha.y[y] <- lnalpha + log.resid[y]
+        lnalpha.y[y] <- lnalpha[lamba[y]] + log.resid[y]
     }
     log.resid.vec <- log.resid[(A + a.min):(Y + A - 1)]
     lnalpha.vec <- lnalpha.y[(A + a.min):(Y + A - 1)]
-    log.R.mean2[A + a.min] <- log.R.mean1[A + a.min] + phi * 
-        log.resid.0
+    log.R.mean2[A + a.min] <- log.R.mean1[A + a.min] + phi * log.resid.0
     for (y in (A + a.min + 1):(Y + A - 1)) {
-        log.R.mean2[y] <- log.R.mean1[y] + phi * log.resid[y - 
-            1]
+        log.R.mean2[y] <- log.R.mean1[y] + phi * log.resid[y - 1]
     }
 
     # One alpha for each regime
     #lnalpha ~ dnorm(0.00000E+00, 1.00000E-06)  T(0.00000E+00, 9)
-    lnalpha[1] ~ dnorm(0,1.0E-6)T(0,) #We need to check that the posteriors do not but up against zero. If so, include negative support.
-    lnalpha[2] ~ dnorm(0,1.0E-6)T(0,)
-
+	for(r in 1:2){
+		lnalpha[1] ~ dnorm(0,1.0E-6)T(0,) #We need to check that the posteriors do not but up against zero. If so, include negative support.
+		lnalpha[2] ~ dnorm(0,1.0E-6)T(0,)
+		alpha[r] <- exp(lnalpha[r])
+		lnalpha.c[r] <- lnalpha[r] + (sigma.white * sigma.white/2/(1 - phi * phi))
+		S.eq[r] <- lnalpha.c[r] * S.max
+		S.msy[r] <- S.eq[r] * (0.5 - 0.07 * lnalpha.c[r])
+		U.msy[r] <- lnalpha.c[r] * (0.5 - 0.07 * lnalpha.c[r])
+	}
+	
     # Regime changepoint
     for (c in 1:(Y+A-1)) {
       lambda[c] <- 1 + step(c - c_d) # Dummy variable to indicate regime
@@ -32,16 +36,10 @@ model
     phi ~ dnorm(0.00000E+00, 1.00000E-04)  T(-0.99, 0.99)
     tau.white ~ dgamma(0.001, 0.001)
     log.resid.0 ~ dnorm(0.00000E+00, tau.red)  T(-3, 3)
-    alpha <- exp(lnalpha)
     tau.red <- tau.white * (1 - phi * phi)
     sigma.white <- 1/sqrt(tau.white)
     sigma.red <- 1/sqrt(tau.red)
-    lnalpha.c <- lnalpha + (sigma.white * sigma.white/2/(1 - 
-        phi * phi))
     S.max <- 1/beta
-    S.eq <- lnalpha.c * S.max
-    S.msy <- S.eq * (0.5 - 0.07 * lnalpha.c)
-    U.msy <- lnalpha.c * (0.5 - 0.07 * lnalpha.c)
     mean.log.R ~ dnorm(0.00000E+00, 1.00000E-04)  T(0.00000E+00, 
         )
     tau.R ~ dgamma(0.001, 0.001)
@@ -62,8 +60,7 @@ model
     for (y in 1:(Y + A - 1)) {
         for (a in 1:A) {
             logistic.a[y, a] <- exp(MLD1[a] + MLD2[a] * y)
-            pi.y[y, a] <- logistic.a[y, a]/sum(logistic.a[y, 
-                ])
+            pi.y[y, a] <- logistic.a[y, a]/sum(logistic.a[y, ])
             gamma[y, a] <- D.sum * pi.y[y, a]
             g[y, a] ~ dgamma(gamma[y, a], 0.1)
             p[y, a] <- g[y, a]/sum(g[y, ])
@@ -71,8 +68,7 @@ model
     }
     for (a in 1:A) {
         for (y in a:(Y + (a - 1))) {
-            N.ta[y - (a - 1), (A + 1 - a)] <- p[y, (A + 1 - a)] * 
-                R[y]
+            N.ta[y - (a - 1), (A + 1 - a)] <- p[y, (A + 1 - a)] * R[y]
         }
     }
     for (t in 1:Y) {
@@ -149,8 +145,7 @@ model
         gka.air[y] ~ dlnorm(log.qaSmean[y], tau.log.air)
     }
     lnalpha.recent <- mean(lnalpha.y[(Y + A - 5):(Y + A - 1)])
-    lnalpha.c.recent <- lnalpha.recent + (sigma.white * sigma.white/2/(1 - 
-        phi * phi))
+    lnalpha.c.recent <- lnalpha.recent + (sigma.white * sigma.white/2/(1 - phi * phi))
     U.msy.recent <- lnalpha.c.recent * (0.5 - 0.07 * lnalpha.c.recent)
     S.eq.recent <- lnalpha.c.recent * S.max
     S.msy.recent <- S.eq.recent * (0.5 - 0.07 * lnalpha.c.recent)
